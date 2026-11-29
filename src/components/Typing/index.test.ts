@@ -7,7 +7,7 @@ import {
   calculateCpm,
   computeResultMetrics,
   determineRank,
-  evaluateInputPreview,
+  evaluatePassagePreview,
   evaluateSubmission,
   formatRemainingTime,
   getTypingDeviceInfo,
@@ -155,47 +155,66 @@ describe('Typing Tool Pure Logic Suite', () => {
   });
 
   // =========================================================================
-  // 2.5. 入力欄内の送信前リアルタイム色分け判定
+  // 2.5. 課題文（例文）側の送信前リアルタイム色分け判定
   // =========================================================================
-  describe('入力欄内の送信前リアルタイム色分け判定（evaluateInputPreview）', () => {
-    it('入力が空の場合は空配列を返すこと', () => {
-      expect(evaluateInputPreview('来週の会議', 2, '')).toEqual([]);
+  describe('課題文側の送信前リアルタイム色分け判定（evaluatePassagePreview）', () => {
+    it('入力が空の場合は一致・不一致ともに 0 を返すこと', () => {
+      expect(evaluatePassagePreview('来週の会議', 2, '')).toEqual({
+        matchedLen: 0,
+        mismatchLen: 0,
+      });
     });
 
-    it('一致文字を true（緑）、不一致文字を false（赤）として1文字ずつ判定すること', () => {
-      // '来週の月時定例' vs '来週の月次定例会議'
-      const preview = evaluateInputPreview('来週の月次定例会議', 0, '来週の月時定例');
-      expect(preview).toEqual([
-        { char: '来', isMatch: true },
-        { char: '週', isMatch: true },
-        { char: 'の', isMatch: true },
-        { char: '月', isMatch: true },
-        { char: '時', isMatch: false },
-        { char: '定', isMatch: true },
-        { char: '例', isMatch: true },
-      ]);
+    it('先頭から連続一致している場合は一致文字数のみを返し不一致は 0 となること', () => {
+      expect(evaluatePassagePreview('本日は晴天なり', 0, '本日')).toEqual({
+        matchedLen: 2,
+        mismatchLen: 0,
+      });
     });
 
-    it('全角半角統一・「ー」と「-」同一視・大文字小文字区別が入力欄色分けにも反映されること', () => {
-      const preview = evaluateInputPreview('API-キー', 0, 'ＡpＩーキ-');
-      expect(preview).toEqual([
-        { char: 'Ａ', isMatch: true },
-        { char: 'p', isMatch: false },
-        { char: 'Ｉ', isMatch: true },
-        { char: 'ー', isMatch: true },
-        { char: 'キ', isMatch: true },
-        { char: '-', isMatch: true },
-      ]);
+    it('途中に誤字がある場合、先頭連続一致分を緑、最初の不一致から入力長分を赤として算出すること', () => {
+      // '本日わ晴天' vs '本日は晴天なり' -> '本日' が緑(2)、'は晴天' が赤(3)、'なり' が未入力
+      expect(evaluatePassagePreview('本日は晴天なり', 0, '本日わ晴天')).toEqual({
+        matchedLen: 2,
+        mismatchLen: 3,
+      });
+
+      // 先頭1文字目から不一致の場合 -> 緑(0)、赤(1)
+      expect(evaluatePassagePreview('本日は晴天なり', 0, 'あ')).toEqual({
+        matchedLen: 0,
+        mismatchLen: 1,
+      });
     });
 
-    it('例文末尾を超過して入力された余剰文字は false（赤）となること', () => {
-      const preview = evaluateInputPreview('ABC', 1, 'BCDE');
-      expect(preview).toEqual([
-        { char: 'B', isMatch: true },
-        { char: 'C', isMatch: true },
-        { char: 'D', isMatch: false },
-        { char: 'E', isMatch: false },
-      ]);
+    it('全角半角統一・「ー」と「-」同一視・大文字小文字区別・NFC 正規化が課題文色分けにも反映されること', () => {
+      // 全角英字と長音符・ハイフンがすべて一致
+      expect(evaluatePassagePreview('API-キー', 0, 'ＡＰＩーキ-')).toEqual({
+        matchedLen: 6,
+        mismatchLen: 0,
+      });
+      // 'p'（小文字）は 'P'（大文字）と不一致のため先頭1文字のみ緑、残り5文字が赤
+      expect(evaluatePassagePreview('API-キー', 0, 'ＡpＩーキ-')).toEqual({
+        matchedLen: 1,
+        mismatchLen: 5,
+      });
+      // NFD 形式の濁点文字でも NFC 正規化で先頭一致と判定されること
+      expect(evaluatePassagePreview('がっこう', 0, 'か\u3099っ')).toEqual({
+        matchedLen: 2,
+        mismatchLen: 0,
+      });
+    });
+
+    it('例文末尾を超過する入力は未消化の残り文字数までに丸めて算出すること', () => {
+      // 残り 'BC' (2文字) に対して 'BCDE' -> 緑(2), 赤(0)
+      expect(evaluatePassagePreview('ABC', 1, 'BCDE')).toEqual({
+        matchedLen: 2,
+        mismatchLen: 0,
+      });
+      // 残り 'BC' (2文字) に対して 'BXDE' -> 緑(1), 赤(1)
+      expect(evaluatePassagePreview('ABC', 1, 'BXDE')).toEqual({
+        matchedLen: 1,
+        mismatchLen: 1,
+      });
     });
   });
 
@@ -281,7 +300,7 @@ describe('Typing Tool Pure Logic Suite', () => {
   // =========================================================================
   describe('スコア指標とランク判定', () => {
     it('ツールバージョン定数がセマンティックバージョン形式で定義されていること', () => {
-      expect(TYPING_VERSION).toBe('1.2.0');
+      expect(TYPING_VERSION).toBe('1.2.1');
       expect(TYPING_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
     });
 

@@ -35,7 +35,7 @@ import {
   TYPING_VERSION,
   buildTypingShareText,
   computeResultMetrics,
-  evaluateInputPreview,
+  evaluatePassagePreview,
   evaluateSubmission,
   formatRemainingTime,
   getTypingDeviceInfo,
@@ -192,13 +192,13 @@ function getCourseSubLabel(course: CourseDuration): string {
  * 課題文セグメント内の半角スペースを、DOM テキストは半角スペースのまま保ちつつ
  * CSS 描画の「␣」風インジケーター付き要素へ変換して返す
  * @param text - 描画対象の課題文セグメント文字列
- * @param variant - セグメントの表示状態（消化済み / 現在位置 / 未消化）
+ * @param variant - セグメントの表示状態（消化済み / 入力一致 / 入力不一致 / 未入力）
  * @param keyPrefix - React 要素キーの接頭辞
  * @returns 半角スペース可視化に対応した React ノード
  */
 function renderPassageTextWithSpaceMarkers(
   text: string,
-  variant: 'digested' | 'current' | 'remaining',
+  variant: 'digested' | 'match' | 'mismatch' | 'remaining',
   keyPrefix: string
 ): React.ReactNode {
   if (!text.includes(' ')) {
@@ -206,11 +206,13 @@ function renderPassageTextWithSpaceMarkers(
   }
 
   const variantClass =
-    variant === 'current'
-      ? styles.spaceMarkerCurrent
-      : variant === 'digested'
-        ? styles.spaceMarkerDigested
-        : '';
+    variant === 'digested'
+      ? styles.spaceMarkerDigested
+      : variant === 'match'
+        ? styles.spaceMarkerMatch
+        : variant === 'mismatch'
+          ? styles.spaceMarkerMismatch
+          : '';
 
   return text.split(/( )/).map((segment, index) => {
     if (segment === '') {
@@ -586,15 +588,13 @@ function TypingToolContent(): JSX.Element {
   const [isInputError, setIsInputError] = useState<boolean>(false);
   const [shakeTrigger, setShakeTrigger] = useState<number>(0);
   const [isShaking, setIsShaking] = useState<boolean>(false);
-  const [isComposing, setIsComposing] = useState<boolean>(false);
 
   // 結果画面の状態
   const [outcome, setOutcome] = useState<SessionOutcome | null>(null);
   const [isSharing, setIsSharing] = useState<boolean>(false);
 
-  // タイマー・IME・スクロール同期・最新スコア／入力状態参照用 Ref
+  // タイマー・IME・最新スコア／入力状態参照用 Ref
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const mirrorRef = useRef<HTMLDivElement | null>(null);
   const isComposingRef = useRef<boolean>(false);
   const lastCompositionEndMsRef = useRef<number>(0);
   const endTimeMsRef = useRef<number>(0);
@@ -661,7 +661,6 @@ function TypingToolContent(): JSX.Element {
     inputValueRef.current = '';
     isComposingRef.current = false;
     setInputValue('');
-    setIsComposing(false);
 
     const metrics = computeResultMetrics({
       digestedChars: digestedCharsRef.current,
@@ -711,7 +710,6 @@ function TypingToolContent(): JSX.Element {
     setDeckIndex(0);
     setCursor(0);
     setInputValue('');
-    setIsComposing(false);
     setDigestedChars(0);
     setCompletedPassages(0);
     setRemainingMs(course * 1000);
@@ -732,7 +730,6 @@ function TypingToolContent(): JSX.Element {
     isComposingRef.current = false;
     cursorRef.current = 0;
     inputValueRef.current = '';
-    setIsComposing(false);
     setInputValue('');
     setFeedback(null);
     setIsInputError(false);
@@ -762,7 +759,6 @@ function TypingToolContent(): JSX.Element {
     isComposingRef.current = false;
     cursorRef.current = 0;
     inputValueRef.current = '';
-    setIsComposing(false);
     setInputValue('');
     setFeedback(null);
     setIsInputError(false);
@@ -1083,33 +1079,19 @@ function TypingToolContent(): JSX.Element {
   );
   const isTimeWarning = remainingMs <= 10_000;
 
-  /**
-   * 入力欄の横スクロール位置を背面の色分けミラーレイヤーへ同期する
-   */
-  const syncInputScroll = useCallback(() => {
-    if (mirrorRef.current && inputRef.current) {
-      mirrorRef.current.scrollLeft = inputRef.current.scrollLeft;
-    }
-  }, []);
-
-  // 入力値や変換状態の変化時にも横スクロール位置を同期する
-  useEffect(() => {
-    syncInputScroll();
-  }, [inputValue, isComposing, syncInputScroll]);
-
-  // 入力欄内の送信前リアルタイム照合（合っている文字を緑、合っていない文字を赤で表示）
-  const inputPreviewChars = useMemo(
-    () => evaluateInputPreview(currentPassage.text, cursor, inputValue),
+  // 入力欄の現在値（IME 変換中の未確定文字列を含む）に対する課題文側のリアルタイム色分け範囲を算出
+  const passagePreview = useMemo(
+    () => evaluatePassagePreview(currentPassage.text, cursor, inputValue),
     [currentPassage.text, cursor, inputValue]
   );
 
-  // 課題文を消化済み・現在位置・未消化に分割
+  // 課題文を消化済み（グレー）・入力一致（緑）・入力不一致（赤）・未入力（通常色）の4区分に分割
   const digestedSegment = passageChars.slice(0, cursor).join('');
-  const currentCharSegment = passageChars[cursor] ?? '';
-  const remainingSegment = passageChars.slice(cursor + 1).join('');
-
-  // IME 変換中でなく入力文字列がある場合に、入力欄内の文字を緑／赤オーバーレイ表示する
-  const useColorOverlay = !isComposing && inputValue.length > 0;
+  const matchEnd = cursor + passagePreview.matchedLen;
+  const mismatchEnd = matchEnd + passagePreview.mismatchLen;
+  const matchedPreviewSegment = passageChars.slice(cursor, matchEnd).join('');
+  const mismatchPreviewSegment = passageChars.slice(matchEnd, mismatchEnd).join('');
+  const remainingSegment = passageChars.slice(mismatchEnd).join('');
 
   return (
     <div className={styles.launcherContainer}>
@@ -1294,15 +1276,24 @@ function TypingToolContent(): JSX.Element {
                   role="region"
                   aria-label={currentPassage.title}
                 >
-                  <span className={styles.charDigested}>
+                  <span className={styles.charDigested} data-passage-segment="digested">
                     {renderPassageTextWithSpaceMarkers(digestedSegment, 'digested', 'digested')}
                   </span>
-                  {currentCharSegment && (
-                    <span className={styles.charCurrent}>
-                      {renderPassageTextWithSpaceMarkers(currentCharSegment, 'current', 'current')}
+                  {matchedPreviewSegment && (
+                    <span className={styles.charPreviewMatch} data-passage-segment="match">
+                      {renderPassageTextWithSpaceMarkers(matchedPreviewSegment, 'match', 'match')}
                     </span>
                   )}
-                  <span className={styles.charRemaining}>
+                  {mismatchPreviewSegment && (
+                    <span className={styles.charPreviewMismatch} data-passage-segment="mismatch">
+                      {renderPassageTextWithSpaceMarkers(
+                        mismatchPreviewSegment,
+                        'mismatch',
+                        'mismatch'
+                      )}
+                    </span>
+                  )}
+                  <span className={styles.charRemaining} data-passage-segment="remaining">
                     {renderPassageTextWithSpaceMarkers(remainingSegment, 'remaining', 'remaining')}
                   </span>
                 </div>
@@ -1322,30 +1313,10 @@ function TypingToolContent(): JSX.Element {
                         }`}
                         onAnimationEnd={() => setIsShaking(false)}
                       >
-                        <div
-                          ref={mirrorRef}
-                          className={`${styles.richInputMirror} ${
-                            useColorOverlay ? '' : styles.richInputMirrorHidden
-                          }`}
-                          aria-hidden="true"
-                        >
-                          {inputPreviewChars.map((item, idx) => (
-                            <span
-                              key={`${idx}-${item.isMatch ? 'm' : 'x'}`}
-                              className={
-                                item.isMatch ? styles.inputCharMatch : styles.inputCharMismatch
-                              }
-                            >
-                              {item.char}
-                            </span>
-                          ))}
-                        </div>
                         <input
                           ref={inputRef}
                           type="text"
-                          className={`${styles.richInputField} ${
-                            useColorOverlay ? styles.richInputFieldOverlay : ''
-                          }`}
+                          className={styles.richInputField}
                           value={inputValue}
                           aria-invalid={isInputError}
                           aria-label={translate({
@@ -1366,23 +1337,15 @@ function TypingToolContent(): JSX.Element {
                             if (isInputError) {
                               setIsInputError(false);
                             }
-                            syncInputScroll();
                           }}
                           onCompositionStart={() => {
                             isComposingRef.current = true;
-                            setIsComposing(true);
                           }}
                           onCompositionEnd={() => {
                             isComposingRef.current = false;
                             lastCompositionEndMsRef.current = performance.now();
-                            setIsComposing(false);
-                            syncInputScroll();
                           }}
                           onKeyDown={handleInputKeyDown}
-                          onKeyUp={syncInputScroll}
-                          onScroll={syncInputScroll}
-                          onClick={syncInputScroll}
-                          onSelect={syncInputScroll}
                           onPaste={handleBlockPasteOrDrop}
                           onDrop={handleBlockPasteOrDrop}
                           onDragOver={(event) => event.preventDefault()}

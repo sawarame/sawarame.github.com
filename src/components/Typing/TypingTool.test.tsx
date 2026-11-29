@@ -395,7 +395,7 @@ describe('TypingTool 結果画面・共有機能テスト', () => {
     expect(drawnTexts.join(' ')).not.toContain('正答率');
   });
 
-  it('generateTypingResultImage がデフォルトバージョン v1.2.0 と 5分・10分コース表記を正しく描画すること', async () => {
+  it('generateTypingResultImage がデフォルトバージョン v1.2.1 と 5分・10分コース表記を正しく描画すること', async () => {
     const fakeBlob = new Blob(['png-bytes'], { type: 'image/png' });
     vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback) => {
       callback(fakeBlob);
@@ -411,7 +411,7 @@ describe('TypingTool 結果画面・共有機能テスト', () => {
       isNewBest: false,
       deviceInfo: 'Chrome 128 (macOS)',
     });
-    expect(mock5Min.drawnTexts).toContain('v1.2.0');
+    expect(mock5Min.drawnTexts).toContain('v1.2.1');
     expect(mock5Min.drawnTexts).toContain('5分コース');
 
     const mock10Min = createMockCanvasContext();
@@ -424,7 +424,7 @@ describe('TypingTool 結果画面・共有機能テスト', () => {
       isNewBest: true,
       deviceInfo: 'Chrome 128 (macOS)',
     });
-    expect(mock10Min.drawnTexts).toContain('v1.2.0');
+    expect(mock10Min.drawnTexts).toContain('v1.2.1');
     expect(mock10Min.drawnTexts).toContain('10分コース');
   });
 
@@ -1235,7 +1235,7 @@ describe('TypingTool 新コース・判定ボタン削除・半角スペース�
     expect(dialog.textContent).toContain('消化文字数4');
   });
 
-  it('課題文の半角スペースが未消化・現在位置・消化済みの各状態でスペース印付き描画され、入力欄には印が付かないこと', () => {
+  it('課題文の半角スペースが未入力・入力一致・入力不一致・消化済みの各状態でスペース印付き描画され、入力欄には印が付かないこと', () => {
     // 決定論的シャッフルで先頭に半角スペースを含む例文（TYPING_PASSAGES[0]）を配置
     vi.spyOn(Math, 'random').mockReturnValue(0.9999);
     const targetPassage = TYPING_PASSAGES[0].text;
@@ -1261,15 +1261,16 @@ describe('TypingTool 新コース・判定ボタン削除・半角スペース�
     expect(input).not.toBeNull();
     if (!passageBox || !input) return;
 
-    // 1. 初期状態：DOM のテキスト内容は元の例文と完全一致し、すべての半角スペースに remaining 印が付く
+    // 1. 初期状態：DOM のテキスト内容は元の例文と完全一致し、現在位置カーソルは存在せずすべての半角スペースに remaining 印が付く
     expect(passageBox.textContent).toBe(targetPassage);
+    expect(passageBox.querySelectorAll('[data-space-marker="current"]')).toHaveLength(0);
     const initialMarkers = passageBox.querySelectorAll('[data-space-marker="remaining"]');
     expect(initialMarkers).toHaveLength(totalSpaces);
     initialMarkers.forEach((el) => {
       expect(el.textContent).toBe(' ');
     });
 
-    // 2. 最初の半角スペース直前まで消化すると、現在入力位置の半角スペースに current 印が付く
+    // 2. 最初の半角スペース直前まで消化しても現在位置カーソルは表示されず、半角スペースは remaining のまま
     act(() => {
       setInputValue(input, chars.slice(0, firstSpaceIndex).join(''));
     });
@@ -1278,22 +1279,31 @@ describe('TypingTool 新コース・判定ボタン削除・半角スペース�
         new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
       );
     });
-    const currentMarkers = passageBox.querySelectorAll('[data-space-marker="current"]');
-    expect(currentMarkers).toHaveLength(1);
-    expect(currentMarkers[0].textContent).toBe(' ');
+    expect(passageBox.querySelectorAll('[data-space-marker="current"]')).toHaveLength(0);
     expect(passageBox.querySelectorAll('[data-space-marker="remaining"]')).toHaveLength(
-      totalSpaces - 1
+      totalSpaces
     );
 
-    // 3. 入力欄に半角スペースを入力しても、入力欄（背面色分けミラー含む）にはスペース印が付かないこと
+    // 3. 入力欄に不一致文字を入力すると、対応する半角スペースに mismatch 印が付くこと
+    act(() => {
+      setInputValue(input, 'x');
+    });
+    const mismatchMarkers = passageBox.querySelectorAll('[data-space-marker="mismatch"]');
+    expect(mismatchMarkers).toHaveLength(1);
+    expect(mismatchMarkers[0].textContent).toBe(' ');
+
+    // 4. 入力欄に半角スペースを入力すると、課題文側は match 印になり入力欄側にはスペース印が付かないこと
     act(() => {
       setInputValue(input, ' ');
     });
+    const matchMarkers = passageBox.querySelectorAll('[data-space-marker="match"]');
+    expect(matchMarkers).toHaveLength(1);
+    expect(matchMarkers[0].textContent).toBe(' ');
     const allMarkersInDialog = dialog.querySelectorAll('[data-space-marker]');
     const allMarkersInPassage = passageBox.querySelectorAll('[data-space-marker]');
     expect(allMarkersInDialog.length).toBe(allMarkersInPassage.length);
 
-    // 4. 半角スペースを Enter で消化すると digested 印へ移ること
+    // 5. 半角スペースを Enter で消化すると digested 印へ移ること
     act(() => {
       input.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
@@ -1302,7 +1312,103 @@ describe('TypingTool 新コース・判定ボタン削除・半角スペース�
     const digestedMarkers = passageBox.querySelectorAll('[data-space-marker="digested"]');
     expect(digestedMarkers).toHaveLength(1);
     expect(digestedMarkers[0].textContent).toBe(' ');
-    expect(passageBox.querySelectorAll('[data-space-marker="current"]')).toHaveLength(0);
+    expect(passageBox.querySelectorAll('[data-space-marker="match"]')).toHaveLength(0);
+    expect(passageBox.textContent).toBe(targetPassage);
+  });
+
+  it('課題文に現在位置カーソルがなく、入力中（IME変換中含む）に課題文側が緑／赤へリアルタイム変化し、入力欄は通常表示であること', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.9999);
+    const targetPassage = TYPING_PASSAGES[0].text;
+    const chars = Array.from(targetPassage.normalize('NFC'));
+
+    act(() => {
+      root.render(<TypingTool />);
+    });
+
+    const dialog = openTypingModal(container);
+    act(() => {
+      findButtonByText(dialog, 'スタート')?.click();
+    });
+    completeCountdown();
+
+    const passageBox = dialog.querySelector('[role="region"]') as HTMLElement | null;
+    const input = dialog.querySelector('input[type="text"]') as HTMLInputElement | null;
+    expect(passageBox).not.toBeNull();
+    expect(input).not.toBeNull();
+    if (!passageBox || !input) return;
+
+    // 1. 課題文に現在位置カーソル要素（.charCurrent）が存在せず、入力欄コンテナにミラーオーバーレイも存在しないこと
+    expect(passageBox.innerHTML).not.toContain('charCurrent');
+    const inputContainer = input.parentElement as HTMLElement;
+    expect(inputContainer.children).toHaveLength(1);
+    expect(inputContainer.children[0]).toBe(input);
+    expect(input.className).not.toContain('Overlay');
+
+    // 2. 先頭から連続一致する文字列を入力すると課題文側が緑（match）になること
+    const firstFour = chars.slice(0, 4).join('');
+    act(() => {
+      setInputValue(input, firstFour);
+    });
+    expect(passageBox.querySelector('[data-passage-segment="digested"]')?.textContent).toBe('');
+    expect(passageBox.querySelector('[data-passage-segment="match"]')?.textContent).toBe(firstFour);
+    expect(passageBox.querySelector('[data-passage-segment="mismatch"]')).toBeNull();
+    expect(passageBox.querySelector('[data-passage-segment="remaining"]')?.textContent).toBe(
+      chars.slice(4).join('')
+    );
+    expect(passageBox.textContent).toBe(targetPassage);
+
+    // 3. IME 変換中（compositionstart 発火後）の未確定入力でも課題文側がリアルタイムに緑／赤へ反映されること
+    const partialWithError = `${chars.slice(0, 3).join('')}＠${chars.slice(4, 6).join('')}`;
+    act(() => {
+      input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+      setInputValue(input, partialWithError);
+    });
+    expect(passageBox.querySelector('[data-passage-segment="match"]')?.textContent).toBe(
+      chars.slice(0, 3).join('')
+    );
+    // 4文字目（index 3）が不一致のため、入力長 6 に応じて index 3〜5 の3文字が赤（mismatch）となる
+    expect(passageBox.querySelector('[data-passage-segment="mismatch"]')?.textContent).toBe(
+      chars.slice(3, 6).join('')
+    );
+    expect(passageBox.querySelector('[data-passage-segment="remaining"]')?.textContent).toBe(
+      chars.slice(6).join('')
+    );
+    expect(passageBox.textContent).toBe(targetPassage);
+
+    // 4. 変換確定後に Enter で送信すると、先頭一致3文字がグレー（digested）になり、残余（不一致3文字）が赤（mismatch）として保持されること
+    act(() => {
+      input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+    });
+    act(() => {
+      vi.advanceTimersByTime(50);
+    });
+    act(() => {
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      );
+    });
+    expect(passageBox.querySelector('[data-passage-segment="digested"]')?.textContent).toBe(
+      chars.slice(0, 3).join('')
+    );
+    expect(passageBox.querySelector('[data-passage-segment="match"]')).toBeNull();
+    expect(passageBox.querySelector('[data-passage-segment="mismatch"]')?.textContent).toBe(
+      chars.slice(3, 6).join('')
+    );
+    expect(passageBox.textContent).toBe(targetPassage);
+
+    // 5. 残りの全文を超過する長さで入力しても、課題文の DOM テキストは元の例文と一致し全未消化部分が緑になること
+    const overflowInput = `${chars.slice(3).join('')}余剰文字`;
+    act(() => {
+      setInputValue(input, overflowInput);
+    });
+    expect(passageBox.querySelector('[data-passage-segment="digested"]')?.textContent).toBe(
+      chars.slice(0, 3).join('')
+    );
+    expect(passageBox.querySelector('[data-passage-segment="match"]')?.textContent).toBe(
+      chars.slice(3).join('')
+    );
+    expect(passageBox.querySelector('[data-passage-segment="mismatch"]')).toBeNull();
+    expect(passageBox.querySelector('[data-passage-segment="remaining"]')?.textContent).toBe('');
     expect(passageBox.textContent).toBe(targetPassage);
   });
 
