@@ -3,7 +3,7 @@ import { type TypingPassage } from './passages';
 /**
  * 日本語変換タイピングツールのセマンティックバージョン
  */
-export const TYPING_VERSION = '1.2.0';
+export const TYPING_VERSION = '1.2.1';
 
 /**
  * 選択可能なタイピングコースの制限時間（秒）
@@ -62,13 +62,13 @@ export interface SubmitEvaluation {
 }
 
 /**
- * 入力欄内の送信前リアルタイム照合における1文字ごとの判定データ
+ * 送信前の入力文字列に対する課題文（例文）側のリアルタイム色分け範囲
  */
-export interface PreviewCharItem {
-  /** 入力欄に表示される1文字 */
-  char: string;
-  /** 課題文の対応位置と一致している場合は true、不一致または余剰文字の場合は false */
-  isMatch: boolean;
+export interface PassagePreviewRange {
+  /** 未消化先頭から連続して一致した文字数（緑色表示する範囲の長さ） */
+  matchedLen: number;
+  /** 最初の不一致位置から入力長に応じて赤色表示する課題文の文字数 */
+  mismatchLen: number;
 }
 
 /**
@@ -209,38 +209,42 @@ export function evaluateSubmission(
 }
 
 /**
- * 送信前の入力欄文字列を課題文の未消化部分と1文字ずつリアルタイム照合し、
- * 入力欄内で緑（一致）・赤（不一致／末尾超過）に色分けするための判定配列を返す
+ * 送信前の確定済み入力文字列を課題文の未消化部分と先頭から比較し、
+ * 課題文（例文）側で緑（先頭連続一致）・赤（不一致区間）に色分けする範囲を算出する
  * @param passageText - 現在の課題例文テキスト
  * @param cursor - 現在の消化済み位置（NFC コードポイント単位）
- * @param rawInput - 入力欄に入力されている文字列
- * @returns 入力文字ごとの一致/不一致判定配列
+ * @param rawInput - 入力欄の確定済み文字列（IME 変換中の未確定文字列を除く）
+ * @returns 課題文側で緑表示する文字数（matchedLen）と赤表示する文字数（mismatchLen）
  */
-export function evaluateInputPreview(
+export function evaluatePassagePreview(
   passageText: string,
   cursor: number,
   rawInput: string
-): PreviewCharItem[] {
+): PassagePreviewRange {
   const inputChars = splitNfcChars(rawInput);
   if (inputChars.length === 0) {
-    return [];
+    return { matchedLen: 0, mismatchLen: 0 };
   }
 
   const passageChars = splitNfcChars(passageText);
   const safeCursor = Math.max(0, Math.min(cursor, passageChars.length));
+  const remainingPassageLen = passageChars.length - safeCursor;
+  const comparableLen = Math.min(remainingPassageLen, inputChars.length);
 
-  return inputChars.map((inputChar, index) => {
-    const targetIndex = safeCursor + index;
-    if (targetIndex >= passageChars.length) {
-      // 課題文の末尾を超過した入力文字は不一致として赤表示する
-      return { char: inputChar, isMatch: false };
+  // 未消化部分の先頭から1文字ずつ正規化比較し、先頭連続一致長を求める
+  let matchedLen = 0;
+  for (let i = 0; i < comparableLen; i += 1) {
+    if (normalizeChar(passageChars[safeCursor + i]) === normalizeChar(inputChars[i])) {
+      matchedLen += 1;
+    } else {
+      break;
     }
-    const targetChar = passageChars[targetIndex];
-    return {
-      char: inputChar,
-      isMatch: normalizeChar(targetChar) === normalizeChar(inputChar),
-    };
-  });
+  }
+
+  // 不一致位置から入力文字列の長さに対応する未消化課題文の範囲を赤色表示対象とする
+  const mismatchLen = comparableLen - matchedLen;
+
+  return { matchedLen, mismatchLen };
 }
 
 /**

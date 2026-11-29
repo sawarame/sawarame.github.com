@@ -404,19 +404,28 @@
   background: rgba(79, 157, 255, 0.14);
 }
 
-/* 現在入力位置カーソル：ライトモードはブランド青背景＋白文字、ダークモードは明るい青背景＋濃いグレー文字で高コントラストを確保 */
-.charCurrent {
-  color: var(--ifm-color-white);
-  background: var(--ifm-color-primary);
-  border-radius: 4px;
-  padding: 0 2px;
-  font-weight: 700;
-  box-shadow: 0 0 0 2px rgba(51, 102, 204, 0.25);
+/* 送信前リアルタイム一致（緑）：ライト／ダークモードともに高コントラストを確保し文字幅ブレを防ぐ */
+.charPreviewMatch {
+  color: var(--ifm-color-success-dark);
+  font-weight: 500;
 }
 
-[data-theme='dark'] .charCurrent {
-  color: var(--ifm-color-gray-900);
-  box-shadow: 0 0 0 2px rgba(79, 157, 255, 0.35);
+[data-theme='dark'] .charPreviewMatch {
+  color: var(--ifm-color-success-light);
+}
+
+/* 送信前リアルタイム不一致（赤）：色＋背景＋波下線で不一致箇所を明示 */
+.charPreviewMismatch {
+  color: var(--ifm-color-danger-dark);
+  background: var(--ifm-color-danger-contrast-background);
+  border-radius: 3px;
+  font-weight: 500;
+  text-decoration: underline wavy var(--ifm-color-danger);
+  text-underline-offset: 3px;
+}
+
+[data-theme='dark'] .charPreviewMismatch {
+  color: var(--ifm-color-danger-light);
 }
 
 .charRemaining {
@@ -458,9 +467,10 @@
   opacity: 0.45;
 }
 
-.spaceMarkerCurrent::after {
+.spaceMarkerMatch::after,
+.spaceMarkerMismatch::after {
   border-color: currentColor;
-  opacity: 0.95;
+  opacity: 0.9;
 }
 
 .inputSection {
@@ -513,8 +523,7 @@
   box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.2) !important;
 }
 
-/* 背面色分けミラーと前面 input のフォント・余白メトリクスを完全一致させる */
-.richInputMirror,
+/* 標準単色テキスト入力フィールド（IME 下線・文節ハイライトを OS／ブラウザ標準のまま保持） */
 .richInputField {
   font-family: var(--ifm-font-family-base);
   font-size: 1.05rem;
@@ -527,25 +536,6 @@
   width: 100%;
   height: 100%;
   box-sizing: border-box;
-  white-space: pre;
-}
-
-.richInputMirror {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  user-select: none;
-  color: transparent;
-}
-
-.richInputMirrorHidden {
-  opacity: 0;
-}
-
-.richInputField {
-  position: relative;
-  z-index: 1;
   background: transparent;
   outline: none;
   color: var(--ifm-font-color-base);
@@ -555,40 +545,6 @@
 .richInputField::placeholder {
   color: var(--ifm-color-emphasis-500);
   opacity: 1;
-  -webkit-text-fill-color: var(--ifm-color-emphasis-500);
-}
-
-.richInputFieldOverlay {
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-}
-
-.richInputFieldOverlay::selection {
-  background: rgba(51, 102, 204, 0.25);
-  -webkit-text-fill-color: transparent;
-}
-
-[data-theme='dark'] .richInputFieldOverlay::selection {
-  background: rgba(79, 157, 255, 0.3);
-}
-
-.inputCharMatch {
-  color: var(--ifm-color-success-dark);
-}
-
-.inputCharMismatch {
-  color: var(--ifm-color-danger-dark);
-  background: var(--ifm-color-danger-contrast-background);
-  text-decoration: underline wavy var(--ifm-color-danger);
-  text-underline-offset: 3px;
-}
-
-[data-theme='dark'] .inputCharMatch {
-  color: var(--ifm-color-success-light);
-}
-
-[data-theme='dark'] .inputCharMismatch {
-  color: var(--ifm-color-danger-light);
 }
 
 .inputHelperText {
