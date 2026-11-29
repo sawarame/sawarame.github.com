@@ -209,11 +209,11 @@ export function evaluateSubmission(
 }
 
 /**
- * 送信前の入力文字列を課題文の未消化部分と先頭から比較し、
+ * 送信前の確定済み入力文字列を課題文の未消化部分と先頭から比較し、
  * 課題文（例文）側で緑（先頭連続一致）・赤（不一致区間）に色分けする範囲を算出する
  * @param passageText - 現在の課題例文テキスト
  * @param cursor - 現在の消化済み位置（NFC コードポイント単位）
- * @param rawInput - 入力欄に入力されている文字列（IME 変換中の未確定文字列を含む）
+ * @param rawInput - 入力欄の確定済み文字列（IME 変換中の未確定文字列を除く）
  * @returns 課題文側で緑表示する文字数（matchedLen）と赤表示する文字数（mismatchLen）
  */
 export function evaluatePassagePreview(

@@ -1316,7 +1316,7 @@ describe('TypingTool 新コース・判定ボタン削除・半角スペース�
     expect(passageBox.textContent).toBe(targetPassage);
   });
 
-  it('課題文に現在位置カーソルがなく、入力中（IME変換中含む）に課題文側が緑／赤へリアルタイム変化し、入力欄は通常表示であること', () => {
+  it('課題文に現在位置カーソルがなく、確定済み文字のみ課題文側で緑／赤へリアルタイム変化し、IME変換中の文字は判定されず入力欄は通常表示であること', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.9999);
     const targetPassage = TYPING_PASSAGES[0].text;
     const chars = Array.from(targetPassage.normalize('NFC'));
@@ -1344,29 +1344,50 @@ describe('TypingTool 新コース・判定ボタン削除・半角スペース�
     expect(inputContainer.children[0]).toBe(input);
     expect(input.className).not.toContain('Overlay');
 
-    // 2. 先頭から連続一致する文字列を入力すると課題文側が緑（match）になること
-    const firstFour = chars.slice(0, 4).join('');
+    // 2. 空の状態から IME 変換を開始して未確定文字を入力しても、確定前（compositionend 前）は課題文が色変化しないこと
+    const firstThree = chars.slice(0, 3).join('');
     act(() => {
-      setInputValue(input, firstFour);
+      input.focus();
+      input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+      setInputValue(input, '未確定ひらがな');
     });
-    expect(passageBox.querySelector('[data-passage-segment="digested"]')?.textContent).toBe('');
-    expect(passageBox.querySelector('[data-passage-segment="match"]')?.textContent).toBe(firstFour);
+    expect(passageBox.querySelector('[data-passage-segment="match"]')).toBeNull();
     expect(passageBox.querySelector('[data-passage-segment="mismatch"]')).toBeNull();
     expect(passageBox.querySelector('[data-passage-segment="remaining"]')?.textContent).toBe(
-      chars.slice(4).join('')
+      targetPassage
+    );
+
+    // 変換確定（compositionend）した瞬間に先頭3文字が緑（match）として反映されること
+    act(() => {
+      setInputValue(input, firstThree);
+      input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+    });
+    expect(passageBox.querySelector('[data-passage-segment="digested"]')?.textContent).toBe('');
+    expect(passageBox.querySelector('[data-passage-segment="match"]')?.textContent).toBe(firstThree);
+    expect(passageBox.querySelector('[data-passage-segment="mismatch"]')).toBeNull();
+    expect(passageBox.querySelector('[data-passage-segment="remaining"]')?.textContent).toBe(
+      chars.slice(3).join('')
     );
     expect(passageBox.textContent).toBe(targetPassage);
 
-    // 3. IME 変換中（compositionstart 発火後）の未確定入力でも課題文側がリアルタイムに緑／赤へ反映されること
-    const partialWithError = `${chars.slice(0, 3).join('')}＠${chars.slice(4, 6).join('')}`;
+    // 3. 確定済み3文字の後ろで新たに IME 変換を開始した場合、変換中は既確定の3文字（緑）だけ維持され未確定文字は判定されないこと
+    const partialWithError = `${firstThree}＠${chars.slice(4, 6).join('')}`;
     act(() => {
+      input.setSelectionRange(firstThree.length, firstThree.length);
       input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
       setInputValue(input, partialWithError);
     });
-    expect(passageBox.querySelector('[data-passage-segment="match"]')?.textContent).toBe(
-      chars.slice(0, 3).join('')
+    expect(passageBox.querySelector('[data-passage-segment="match"]')?.textContent).toBe(firstThree);
+    expect(passageBox.querySelector('[data-passage-segment="mismatch"]')).toBeNull();
+    expect(passageBox.querySelector('[data-passage-segment="remaining"]')?.textContent).toBe(
+      chars.slice(3).join('')
     );
-    // 4文字目（index 3）が不一致のため、入力長 6 に応じて index 3〜5 の3文字が赤（mismatch）となる
+
+    // 4. 変換確定（compositionend）すると、4文字目以降の不一致区間が赤（mismatch）として反映されること
+    act(() => {
+      input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+    });
+    expect(passageBox.querySelector('[data-passage-segment="match"]')?.textContent).toBe(firstThree);
     expect(passageBox.querySelector('[data-passage-segment="mismatch"]')?.textContent).toBe(
       chars.slice(3, 6).join('')
     );
@@ -1375,10 +1396,7 @@ describe('TypingTool 新コース・判定ボタン削除・半角スペース�
     );
     expect(passageBox.textContent).toBe(targetPassage);
 
-    // 4. 変換確定後に Enter で送信すると、先頭一致3文字がグレー（digested）になり、残余（不一致3文字）が赤（mismatch）として保持されること
-    act(() => {
-      input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
-    });
+    // 5. Enter で送信すると、先頭一致3文字がグレー（digested）になり、残余（不一致3文字）が赤（mismatch）として保持されること
     act(() => {
       vi.advanceTimersByTime(50);
     });
@@ -1388,7 +1406,7 @@ describe('TypingTool 新コース・判定ボタン削除・半角スペース�
       );
     });
     expect(passageBox.querySelector('[data-passage-segment="digested"]')?.textContent).toBe(
-      chars.slice(0, 3).join('')
+      firstThree
     );
     expect(passageBox.querySelector('[data-passage-segment="match"]')).toBeNull();
     expect(passageBox.querySelector('[data-passage-segment="mismatch"]')?.textContent).toBe(
@@ -1396,13 +1414,13 @@ describe('TypingTool 新コース・判定ボタン削除・半角スペース�
     );
     expect(passageBox.textContent).toBe(targetPassage);
 
-    // 5. 残りの全文を超過する長さで入力しても、課題文の DOM テキストは元の例文と一致し全未消化部分が緑になること
+    // 6. 残りの全文を超過する長さで直接入力しても、課題文の DOM テキストは元の例文と一致し全未消化部分が緑になること
     const overflowInput = `${chars.slice(3).join('')}余剰文字`;
     act(() => {
       setInputValue(input, overflowInput);
     });
     expect(passageBox.querySelector('[data-passage-segment="digested"]')?.textContent).toBe(
-      chars.slice(0, 3).join('')
+      firstThree
     );
     expect(passageBox.querySelector('[data-passage-segment="match"]')?.textContent).toBe(
       chars.slice(3).join('')

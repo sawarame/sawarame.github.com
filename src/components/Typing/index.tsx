@@ -581,6 +581,8 @@ function TypingToolContent(): JSX.Element {
   const [deckIndex, setDeckIndex] = useState<number>(0);
   const [cursor, setCursor] = useState<number>(0);
   const [inputValue, setInputValue] = useState<string>('');
+  // 課題文側プレビュー判定用の確定済み文字列（IME 変換中の未確定文字を含めない）
+  const [previewInputValue, setPreviewInputValue] = useState<string>('');
   const [digestedChars, setDigestedChars] = useState<number>(0);
   const [completedPassages, setCompletedPassages] = useState<number>(0);
   const [remainingMs, setRemainingMs] = useState<number>(course * 1000);
@@ -661,6 +663,7 @@ function TypingToolContent(): JSX.Element {
     inputValueRef.current = '';
     isComposingRef.current = false;
     setInputValue('');
+    setPreviewInputValue('');
 
     const metrics = computeResultMetrics({
       digestedChars: digestedCharsRef.current,
@@ -710,6 +713,7 @@ function TypingToolContent(): JSX.Element {
     setDeckIndex(0);
     setCursor(0);
     setInputValue('');
+    setPreviewInputValue('');
     setDigestedChars(0);
     setCompletedPassages(0);
     setRemainingMs(course * 1000);
@@ -731,6 +735,7 @@ function TypingToolContent(): JSX.Element {
     cursorRef.current = 0;
     inputValueRef.current = '';
     setInputValue('');
+    setPreviewInputValue('');
     setFeedback(null);
     setIsInputError(false);
     setIsShaking(false);
@@ -760,6 +765,7 @@ function TypingToolContent(): JSX.Element {
     cursorRef.current = 0;
     inputValueRef.current = '';
     setInputValue('');
+    setPreviewInputValue('');
     setFeedback(null);
     setIsInputError(false);
     setIsShaking(false);
@@ -877,6 +883,7 @@ function TypingToolContent(): JSX.Element {
     setDigestedChars(digestedCharsRef.current);
     inputValueRef.current = evaluation.remainingInput;
     setInputValue(evaluation.remainingInput);
+    setPreviewInputValue(evaluation.remainingInput);
 
     if (evaluation.isPassageCompleted) {
       // 例文を最後まで消化したら完走数を加算し、次の例文へ切り替える
@@ -1079,10 +1086,10 @@ function TypingToolContent(): JSX.Element {
   );
   const isTimeWarning = remainingMs <= 10_000;
 
-  // 入力欄の現在値（IME 変換中の未確定文字列を含む）に対する課題文側のリアルタイム色分け範囲を算出
+  // 確定済み入力文字列（IME 変換中の未確定文字を除く）に対する課題文側のリアルタイム色分け範囲を算出
   const passagePreview = useMemo(
-    () => evaluatePassagePreview(currentPassage.text, cursor, inputValue),
-    [currentPassage.text, cursor, inputValue]
+    () => evaluatePassagePreview(currentPassage.text, cursor, previewInputValue),
+    [currentPassage.text, cursor, previewInputValue]
   );
 
   // 課題文を消化済み（グレー）・入力一致（緑）・入力不一致（赤）・未入力（通常色）の4区分に分割
@@ -1332,18 +1339,36 @@ function TypingToolContent(): JSX.Element {
                             message: '変換確定後に Enter で判定...',
                           })}
                           onChange={(event) => {
-                            inputValueRef.current = event.target.value;
-                            setInputValue(event.target.value);
+                            const nextValue = event.target.value;
+                            inputValueRef.current = nextValue;
+                            setInputValue(nextValue);
+                            // IME 変換中の未確定文字列は課題文の色分け判定に含めない
+                            const isNativeComposing = Boolean(
+                              (event.nativeEvent as { isComposing?: boolean }).isComposing
+                            );
+                            if (!isComposingRef.current && !isNativeComposing) {
+                              setPreviewInputValue(nextValue);
+                            }
                             if (isInputError) {
                               setIsInputError(false);
                             }
                           }}
-                          onCompositionStart={() => {
+                          onCompositionStart={(event) => {
                             isComposingRef.current = true;
+                            // 変換開始時点のカーソルより前の確定済み文字列のみプレビュー対象として維持する
+                            const target = event.currentTarget;
+                            const committedPrefix =
+                              typeof target.selectionStart === 'number'
+                                ? target.value.slice(0, target.selectionStart)
+                                : target.value;
+                            setPreviewInputValue(committedPrefix);
                           }}
-                          onCompositionEnd={() => {
+                          onCompositionEnd={(event) => {
                             isComposingRef.current = false;
                             lastCompositionEndMsRef.current = performance.now();
+                            const committedValue = event.currentTarget.value;
+                            inputValueRef.current = committedValue;
+                            setPreviewInputValue(committedValue);
                           }}
                           onKeyDown={handleInputKeyDown}
                           onPaste={handleBlockPasteOrDrop}
