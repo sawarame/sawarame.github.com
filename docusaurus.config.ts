@@ -3,6 +3,7 @@ import path from 'node:path';
 import { themes as prismThemes } from 'prism-react-renderer';
 import type { Config } from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
+import legacyBlogRedirectsPlugin from './src/plugins/legacyBlogRedirectsPlugin';
 
 /** Docusaurus のブログ本文コンテナ要素の ID */
 const BLOG_POST_CONTAINER_ID = '__blog-post-container';
@@ -294,6 +295,7 @@ const config: Config = {
 
   plugins: [
     'docusaurus-plugin-image-zoom',
+    legacyBlogRedirectsPlugin,
   ],
 
   themes: ['@docusaurus/theme-mermaid'],
