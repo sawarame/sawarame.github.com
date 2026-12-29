@@ -15,6 +15,8 @@ export default defineConfig({
       '@docusaurus/router': path.resolve(__dirname, './src/__mocks__/docusaurus-router.ts'),
       '@docusaurus/useDocusaurusContext': path.resolve(__dirname, './src/__mocks__/docusaurus-context.ts'),
       '@docusaurus/theme-common': path.resolve(__dirname, './src/__mocks__/docusaurus-theme-common.ts'),
+      '@docusaurus/Head': path.resolve(__dirname, './src/__mocks__/docusaurus-head.tsx'),
+      '@theme-original/NotFound/Content': path.resolve(__dirname, './src/__mocks__/theme-original-not-found-content.tsx'),
     },
   },
 });
