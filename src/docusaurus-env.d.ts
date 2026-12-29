@@ -25,3 +25,15 @@ declare module '*.svg' {
   const src: string;
   export default src;
 }
+
+declare module 'jsdom' {
+  /**
+   * JSDOM インスタンスの型定義（ブログフィード生成で使用する最小構成）
+   */
+  export class JSDOM {
+    readonly window: {
+      readonly document: Document;
+    };
+    constructor(html?: string | Buffer);
+  }
+}

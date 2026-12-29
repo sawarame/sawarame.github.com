@@ -1,6 +1,183 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { themes as prismThemes } from 'prism-react-renderer';
 import type { Config } from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
+
+/** Docusaurus のブログ本文コンテナ要素の ID */
+const BLOG_POST_CONTAINER_ID = '__blog-post-container';
+
+/**
+ * 出力済みのブログ記事 HTML ファイルを読み込む関数
+ * @param permalink - ブログ記事のパーマリンク（baseUrl 除去済みの相対パス）
+ * @param outDir - ビルド出力先ディレクトリ
+ * @param trailingSlash - Docusaurus の trailingSlash 設定値
+ * @returns 読み込んだ HTML 文字列
+ */
+async function readBlogOutputHtml(
+  permalink: string,
+  outDir: string,
+  trailingSlash?: boolean,
+): Promise<string> {
+  const withTrailingSlashPath = path.join(outDir, permalink, 'index.html');
+  const basePath = path.join(outDir, permalink.replace(/\/$/, ''));
+  const withoutTrailingSlashPath = /\.html?$/i.test(basePath)
+    ? basePath
+    : `${basePath}.html`;
+
+  const candidatePaths: string[] = [];
+  if (trailingSlash !== false) {
+    candidatePaths.push(withTrailingSlashPath);
+  }
+  if (trailingSlash !== true) {
+    candidatePaths.push(withoutTrailingSlashPath);
+  }
+
+  for (const candidatePath of candidatePaths) {
+    try {
+      return await fs.readFile(candidatePath, 'utf8');
+    } catch {
+      // 存在しない候補パスはスキップして次の候補を確認する
+    }
+  }
+
+  throw new Error(
+    `Expected output HTML file to be found at ${withTrailingSlashPath} for permalink ${permalink}.`,
+  );
+}
+
+/**
+ * ブログ記事の絶対 URL を trailingSlash 設定に合わせて構築する関数
+ * @param siteUrl - サイトのベース URL
+ * @param permalink - 記事のパーマリンク
+ * @param trailingSlash - Docusaurus の trailingSlash 設定値
+ * @returns 正規化された記事の絶対 URL
+ */
+function buildBlogPostAbsoluteUrl(
+  siteUrl: string,
+  permalink: string,
+  trailingSlash?: boolean,
+): string {
+  const normalizedBase = siteUrl.replace(/\/+$/, '');
+  const normalizedPermalink = permalink.startsWith('/') ? permalink : `/${permalink}`;
+  const fullUrl = `${normalizedBase}${normalizedPermalink}`;
+
+  if (trailingSlash === true && !fullUrl.endsWith('/')) {
+    return `${fullUrl}/`;
+  }
+  if (trailingSlash === false && fullUrl.length > normalizedBase.length + 1) {
+    return fullUrl.replace(/\/+$/, '');
+  }
+  return fullUrl;
+}
+
+/**
+ * srcset 属性内の各画像 URL を絶対 URL に変換する関数
+ * @param srcsetAttr - 変換対象の srcset 属性値
+ * @param toAbsoluteUrl - 相対 URL を絶対 URL に変換する関数
+ * @returns 絶対 URL に変換された srcset 属性値
+ */
+function rewriteSrcsetUrls(
+  srcsetAttr: string,
+  toAbsoluteUrl: (src: string) => string,
+): string {
+  return srcsetAttr
+    .split(',')
+    .map((candidate) => {
+      const trimmed = candidate.trim();
+      if (!trimmed) {
+        return '';
+      }
+      const parts = trimmed.split(/\s+/);
+      const url = parts[0];
+      const descriptor = parts.slice(1).join(' ');
+      const absoluteUrl = toAbsoluteUrl(url);
+      return descriptor ? `${absoluteUrl} ${descriptor}` : absoluteUrl;
+    })
+    .filter(Boolean)
+    .join(', ');
+}
+
+/**
+ * jsdom を用いてブログの RSS/Atom フィード項目を生成する関数
+ * （domutils v4 の脆弱性対策適用時に cheerio-select との非互換を回避するための代替実装）
+ * @param params - Docusaurus から渡されるフィード生成パラメータ
+ * @returns 生成されたブログフィード項目の配列
+ */
+const createBlogFeedItems: NonNullable<
+  NonNullable<
+    Exclude<Preset.Options['blog'], false | undefined>['feedOptions']
+  >['createFeedItems']
+> = async ({ blogPosts, siteConfig, outDir }) => {
+  const { JSDOM } = await import('jsdom');
+  const { url: siteUrl, baseUrl, trailingSlash } = siteConfig;
+
+  return Promise.all(
+    blogPosts.map(async (post) => {
+      const {
+        metadata: { title, permalink, date, description, authors, tags },
+      } = post;
+      const relativePermalink = permalink.startsWith(baseUrl)
+        ? permalink.slice(baseUrl.length)
+        : permalink;
+      const html = await readBlogOutputHtml(relativePermalink, outDir, trailingSlash);
+      const dom = new JSDOM(html);
+      const { document } = dom.window;
+
+      const blogPostAbsoluteUrl = buildBlogPostAbsoluteUrl(
+        siteUrl,
+        permalink,
+        trailingSlash,
+      );
+      const toAbsoluteUrl = (src: string): string =>
+        String(new URL(src, blogPostAbsoluteUrl));
+
+      // 記事コンテナ内のリンクと画像 URL を絶対 URL へ変換する
+      const container = document.getElementById(BLOG_POST_CONTAINER_ID);
+      if (container) {
+        container.querySelectorAll('a, img').forEach((element) => {
+          const tagName = element.tagName.toLowerCase();
+          if (tagName === 'a') {
+            const href = element.getAttribute('href');
+            if (href) {
+              element.setAttribute('href', toAbsoluteUrl(href));
+            }
+          } else if (tagName === 'img') {
+            const src = element.getAttribute('src');
+            if (src) {
+              element.setAttribute('src', toAbsoluteUrl(src));
+            }
+            const srcsetAttr = element.getAttribute('srcset');
+            if (srcsetAttr) {
+              element.setAttribute(
+                'srcset',
+                rewriteSrcsetUrls(srcsetAttr, toAbsoluteUrl),
+              );
+            }
+          }
+        });
+      }
+
+      const feedItemAuthors = authors.map((author) => ({
+        name: author.name,
+        link: author.url,
+        email: author.email,
+      }));
+
+      return {
+        title,
+        id: blogPostAbsoluteUrl,
+        link: blogPostAbsoluteUrl,
+        date,
+        description,
+        // Atom フィードは term、それ以外は name を参照する
+        category: tags.map((tag) => ({ name: tag.label, term: tag.label })),
+        content: container ? container.innerHTML : '',
+        ...(feedItemAuthors.length > 0 ? { author: feedItemAuthors } : {}),
+      };
+    }),
+  );
+};
 
 const config: Config = {
   title: 'sawara.me',
@@ -93,6 +270,7 @@ const config: Config = {
           feedOptions: {
             type: ['rss', 'atom'],
             xslt: true,
+            createFeedItems: createBlogFeedItems,
           },
           // Please change this to your repo.
           // Remove this to remove the "edit this page" links.
