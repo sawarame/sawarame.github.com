@@ -1,55 +1,89 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
-    <!-- タイトルバー用アクセントグラデーション -->
-    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <!-- スクワークル背景グラデーション（落ち着いたディープミッドナイト） -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#141830" />
+      <stop offset="100%" stop-color="#090C1B" />
+    </linearGradient>
+
+    <!-- 背景中央の控えめなシアン系アンビエントグロー -->
+    <radialGradient id="bgGlow" cx="62%" cy="38%" r="58%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#090C1B" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- W モノグラム第 1 ストローク（左前面：ミント〜スカイブルー） -->
+    <linearGradient id="stroke1Grad" gradientUnits="userSpaceOnUse" x1="242" y1="352" x2="364" y2="696">
+      <stop offset="0%" stop-color="#5EEAD4" />
+      <stop offset="100%" stop-color="#0EA5E9" />
+    </linearGradient>
+
+    <!-- W モノグラム第 2 ストローク（背面：ディープブルー〜インディゴ） -->
+    <linearGradient id="stroke2Grad" gradientUnits="userSpaceOnUse" x1="364" y1="696" x2="486" y2="352">
+      <stop offset="0%" stop-color="#1D4ED8" />
+      <stop offset="100%" stop-color="#4F46E5" />
+    </linearGradient>
+
+    <!-- W モノグラム第 3 ストローク（中央前面：スカイブルー〜インディゴ） -->
+    <linearGradient id="stroke3Grad" gradientUnits="userSpaceOnUse" x1="486" y1="352" x2="608" y2="696">
       <stop offset="0%" stop-color="#38BDF8" />
-      <stop offset="100%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#818CF8" />
     </linearGradient>
 
-    <!-- 手前ウィンドウ本体のグラデーション -->
-    <linearGradient id="winGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#FFFFFF" />
-      <stop offset="100%" stop-color="#E2E8F0" />
+    <!-- W モノグラム第 4 ストローク＋矢印（インディゴ〜シアン〜ミントの一体グラデーション） -->
+    <linearGradient id="stroke4Grad" gradientUnits="userSpaceOnUse" x1="608" y1="696" x2="770" y2="310">
+      <stop offset="0%" stop-color="#6366F1" />
+      <stop offset="50%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#5EEAD4" />
     </linearGradient>
 
-    <!-- 外側シャドウ -->
-    <filter id="appShadow" x="-10%" y="-10%" width="120%" height="125%">
-      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#020617" flood-opacity="0.45" />
+    <!-- スクワークル外側シャドウ -->
+    <filter id="appShadow" x="-12%" y="-10%" width="124%" height="128%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#020617" flood-opacity="0.50" />
     </filter>
 
-    <!-- 前景ウィンドウ用シャドウ -->
-    <filter id="fgShadow" x="-15%" y="-15%" width="130%" height="135%">
-      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#020617" flood-opacity="0.50" />
+    <!-- リボン立体シャドウ -->
+    <filter id="ribbonShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#020617" flood-opacity="0.48" />
     </filter>
 
-    <!-- 手前ウィンドウ角丸クリップ -->
-    <clipPath id="winClip">
-      <rect x="392.3" y="430.1" width="420.0" height="369.6" rx="69.3" />
+    <!-- スクワークル内側クリップ -->
+    <clipPath id="squircleClip">
+      <rect x="92" y="92" width="840" height="840" rx="190" />
     </clipPath>
   </defs>
 
-  <!-- macOS 標準スクワークル背景（単色ダークスレート） -->
+  <!-- macOS 標準スクワークル背景 -->
   <g filter="url(#appShadow)">
-    <rect x="92" y="92" width="840" height="840" rx="190" fill="#0F172A" />
-    <rect x="94" y="94" width="836" height="836" rx="188" fill="none" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="4" />
+    <rect x="92" y="92" width="840" height="840" rx="190" fill="url(#bgGrad)" />
+    <g clip-path="url(#squircleClip)">
+      <rect x="92" y="92" width="840" height="840" fill="url(#bgGlow)" />
+    </g>
+    <rect x="94" y="94" width="836" height="836" rx="188" fill="none" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="4" />
   </g>
 
-  <!-- 2 枚構成のウィンドウ切り替えシンボル -->
-  <g filter="url(#fgShadow)">
-    <!-- 背面ウィンドウ（非アクティブ：手前ウィンドウとの均等ギャップを持つオープンパス） -->
+  <!-- Wintch モノグラム「W × ダイレクト矢印」（クリーン立体） -->
+  <!-- 背面ストローク（第 2 ストローク） -->
+  <g filter="url(#ribbonShadow)">
+    <line x1="364" y1="696" x2="486" y2="352" stroke="url(#stroke2Grad)" stroke-width="88" stroke-linecap="round" />
+  </g>
+
+  <!-- 前面ストローク（第 1・第 3 ストローク） -->
+  <g filter="url(#ribbonShadow)">
+    <line x1="242" y1="352" x2="364" y2="696" stroke="url(#stroke1Grad)" stroke-width="88" stroke-linecap="round" />
+    <line x1="486" y1="352" x2="608" y2="696" stroke="url(#stroke3Grad)" stroke-width="88" stroke-linecap="round" />
+  </g>
+
+  <!-- 最前面ストローク（第 4 ストローク＋右斜め上へ抜ける矢印先端） -->
+  <g filter="url(#ribbonShadow)">
+    <line x1="608" y1="696" x2="746" y2="362" stroke="url(#stroke4Grad)" stroke-width="88" stroke-linecap="round" />
     <path
-      d="M 315.7 593.9 H 306.2 A 60.9 60.9 0 0 1 245.3 533.0 V 318.8 A 60.9 60.9 0 0 1 306.2 257.9 H 562.4 A 60.9 60.9 0 0 1 623.3 318.8 V 353.5"
+      d="M 642 374 L 758 320 L 804 440"
       fill="none"
-      stroke="#94A3B8"
-      stroke-width="65.1"
+      stroke="url(#stroke4Grad)"
+      stroke-width="72"
       stroke-linecap="round"
       stroke-linejoin="round"
     />
-
-    <!-- 手前ウィンドウ（アクティブ：青いヘッダ＋白ボディのみ） -->
-    <g clip-path="url(#winClip)">
-      <rect x="392.3" y="430.1" width="420.0" height="369.6" fill="url(#winGrad)" />
-      <rect x="392.3" y="430.1" width="420.0" height="112.0" fill="url(#accentGrad)" />
-    </g>
   </g>
 </svg>

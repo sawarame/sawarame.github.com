@@ -313,6 +313,15 @@ export const macApps: MacAppItem[] = [
     link: 'https://wintch.sawara.me/',
     badge: 'macOS 14.0+',
   },
+  {
+    iconPath: '/img/ocrft/app-icon.png',
+    title: 'OCRft',
+    descriptionId: 'home.macApps.ocrft.desc',
+    description:
+      'メニューバー常駐・完全オフラインの macOS 向け OCR ユーティリティ。表・見出し・リスト構造を保ったまま Markdown / HTML / テキストへ変換し、プレビュー上でそのまま編集・コピーできます。',
+    link: 'https://ocrft.sawara.me/',
+    badge: 'macOS 14.0+',
+  },
 ];
 
 // ============================================================

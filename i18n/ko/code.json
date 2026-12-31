@@ -188,6 +188,9 @@
   "home.macApps.wintch.desc": {
     "message": "열려 있는 모든 창으로 바로 이동할 수 있는 macOS용 창 전환 및 검색 런처입니다. 목록 보기와 실시간 캡처 그리드 모드를 모두 지원합니다."
   },
+  "home.macApps.ocrft.desc": {
+    "message": "macOS 메뉴 막대에 상주하는 완전 오프라인 OCR 유틸리티. 표·제목·목록 구조를 유지한 채 Markdown / HTML / 텍스트로 변환하고 미리보기에서 바로 편집·복사하세요."
+  },
   "home.macApps.linkText": {
     "message": "소개 페이지 및 설치 방법 보기 →"
   },
