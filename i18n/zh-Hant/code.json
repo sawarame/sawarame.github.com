@@ -188,6 +188,9 @@
   "home.macApps.wintch.desc": {
     "message": "專為 macOS 打造的視窗切換器與搜尋啟動器，讓你直達任何已開啟的視窗，支援清單檢視與即時擷取格狀模式。"
   },
+  "home.macApps.ocrft.desc": {
+    "message": "常駐 macOS 選單列的完全離線 OCR 工具。保留表格、標題與清單結構，快速轉換為 Markdown / HTML / 純文字，並支援所見即所得的富文本預覽編輯。"
+  },
   "home.macApps.linkText": {
     "message": "查看介紹與安裝教學 →"
   },

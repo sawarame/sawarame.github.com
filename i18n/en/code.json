@@ -188,6 +188,9 @@
   "home.macApps.wintch.desc": {
     "message": "A per-window switcher and search launcher for macOS that lets you jump straight to any open window—supporting both list view and live capture grid mode."
   },
+  "home.macApps.ocrft.desc": {
+    "message": "A fully offline macOS menu bar OCR utility. Turn screenshots and images into structured Markdown, HTML, or plain text—complete with rich-text preview."
+  },
   "home.macApps.linkText": {
     "message": "View details & install guide →"
   },

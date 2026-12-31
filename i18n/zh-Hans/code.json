@@ -188,6 +188,9 @@
   "home.macApps.wintch.desc": {
     "message": "专为 macOS 打造的按窗口切换器与搜索启动器，支持列表视图和实时截图网格模式，助您直达任意已打开的窗口。"
   },
+  "home.macApps.ocrft.desc": {
+    "message": "常驻 macOS 菜单栏的完全离线 OCR 工具。保留表格、标题与列表结构，快速转换为 Markdown / HTML / 纯文本，并支持所见即所得的富文本预览编辑。"
+  },
   "home.macApps.linkText": {
     "message": "查看介绍页与安装方法 →"
   },
